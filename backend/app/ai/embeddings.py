@@ -42,7 +42,7 @@ class Embedder(ABC):
 
 class MockEmbedder(Embedder):
     def __init__(self, dim: int | None = None) -> None:
-        self.dim = dim or settings.embedding_dim
+        self.dim = dim or settings.embedding_storage_dim
 
     def embed(self, text: str) -> list[float]:
         low = text.lower()
@@ -84,11 +84,48 @@ class HttpEmbedder(Embedder):
                      "Authorization": f"Bearer {settings.llm_api_key}"},
         )
         with urllib.request.urlopen(req, timeout=settings.llm_timeout_seconds) as resp:
-            return json.loads(resp.read())["data"][0]["embedding"]
+            vector = json.loads(resp.read())["data"][0]["embedding"]
+        return _to_storage_vector(vector)
+
+
+def _to_storage_vector(vector: list[float]) -> list[float]:
+    """Pad model vectors to the existing pgvector column width without changing cosine scores."""
+    if len(vector) != settings.embedding_dim:
+        raise ValueError(
+            f"Embedding model returned {len(vector)} dimensions; "
+            f"EMBEDDING_DIM is configured as {settings.embedding_dim}"
+        )
+    if settings.embedding_dim > settings.embedding_storage_dim:
+        raise ValueError("EMBEDDING_DIM cannot exceed the database vector column width")
+    return [float(value) for value in vector] + [0.0] * (
+        settings.embedding_storage_dim - settings.embedding_dim
+    )
+
+
+class SentenceTransformerEmbedder(Embedder):
+    """Local sentence-transformers embeddings, padded to the existing pgvector width."""
+
+    def __init__(self) -> None:
+        try:
+            from sentence_transformers import SentenceTransformer
+        except ImportError as exc:
+            raise RuntimeError(
+                "Local embeddings require the 'local-embeddings' extra. "
+                "Install it with `python -m uv sync --extra local-embeddings`."
+            ) from exc
+        self.model = SentenceTransformer(settings.embedding_model)
+
+    def embed(self, text: str) -> list[float]:
+        vector = list(self.model.encode(text, normalize_embeddings=True))
+        return _to_storage_vector(vector)
 
 
 @lru_cache
 def get_embedder() -> Embedder:
-    if settings.llm_provider == "mock":
+    if settings.embedding_provider == "mock":
         return MockEmbedder()
-    return HttpEmbedder()
+    if settings.embedding_provider == "local":
+        return SentenceTransformerEmbedder()
+    if settings.embedding_provider == "openai":
+        return HttpEmbedder()
+    raise ValueError(f"Unsupported embedding provider: {settings.embedding_provider}")

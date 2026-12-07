@@ -45,7 +45,7 @@ class DocumentChunk(Base, TimestampMixin):
     section: Mapped[str | None] = mapped_column(String(200), nullable=True)
     chunk_text: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float] | None] = mapped_column(
-        Vector(settings.embedding_dim), nullable=True
+        Vector(settings.embedding_storage_dim), nullable=True
     )
     token_count: Mapped[int | None] = mapped_column(nullable=True)
     # Denormalized filter metadata: org_id, audience, doc_id, section, version, status, dates.

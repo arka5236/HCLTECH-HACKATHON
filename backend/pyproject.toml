@@ -18,6 +18,9 @@ dependencies = [
     "langgraph>=0.2",
 ]
 
+[project.optional-dependencies]
+local-embeddings = ["sentence-transformers>=3.0"]
+
 [dependency-groups]
 dev = [
     "pytest>=8.2",

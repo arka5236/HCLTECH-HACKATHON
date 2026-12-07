@@ -34,6 +34,11 @@ python -m uv run pytest -q
 PostgreSQL is seeded automatically by the backend startup path. Set `LLM_PROVIDER=mock` for the
 deterministic offline demo.
 
+For Groq chat plus local Sentence Transformers embeddings, configure `backend/.env` from the
+root `.env.example`, install `python -m uv sync --extra local-embeddings`, and start the backend.
+The first local embedding run downloads the selected model. Keep the Groq key only in the ignored
+local `.env` file.
+
 ## Demo accounts
 
 All passwords are `Demo@1234`.

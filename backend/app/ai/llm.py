@@ -196,6 +196,7 @@ class HttpLlm(LlmClient):
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": user}],
             "temperature": 0,
+            **({"response_format": {"type": "json_object"}} if want_json else {}),
         }).encode()
         req = urllib.request.Request(
             f"{base}/chat/completions", data=body,
