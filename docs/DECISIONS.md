@@ -112,3 +112,25 @@ forced an adaptation. Newest at the bottom.
 - **DB-backed tests** run against the seeded database inside a `create_savepoint` session that is
   rolled back per test (`tests/conftest.py`), so they are isolated and repeatable; if Postgres is
   unreachable they skip (via `requires_db`) rather than fail, keeping the offline suite green.
+
+## 2026-12-07 — Phase 5 (AI-A buying assistant, LangGraph)
+
+- **LangGraph pipeline** (`ai/graph.py`): router → extract → [clarify → END] → lookup → pricing →
+  reasons → END; a non-BUYING intent goes to a handoff node (POLICY is AI-B in Phase 6, AGENT is
+  AI-C in Phase 9). db/llm/org are passed in the initial state (in-process, not persisted).
+- **LLM does only 3 jobs here**: route intent, extract needs, write one-line reasons. Every price,
+  total and budget verdict is computed by the Phase 2 rules from contract tiers — the LLM's numbers
+  are ignored. Lookup is restricted to the caller's own on-contract SKUs (isolation), and a per-item
+  price ceiling ("under ₹3,000") is enforced in code (→ HS-H200 ₹3,450 is reported above limit).
+- **Deterministic `MockLlm`** (`ai/llm.py`), selected by `LLM_PROVIDER=mock`, branches on task
+  markers (`[[ROUTE]]`/`[[EXTRACT]]`/`[[REASON]]`) and parses the query with small regexes, so the
+  whole pipeline runs offline with no key/network. A stdlib-only OpenAI-compatible `HttpLlm` is the
+  real path (config `llm_base_url`/`llm_timeout_seconds`), not exercised by the offline suite.
+- **Budget is the user's stated budget** (extracted from text, e.g. "₹16 lakh"), not the cost
+  centre: §13 wants "₹94,000 under" = 1,600,000 − 1,506,000. Comparison is code; budget quantized to
+  money for a consistent "1600000.00".
+- **Invalid LLM JSON → one retry → `LlmError`**; the endpoint then falls back to a plain token-based
+  catalogue search. Same fallback when `AI_ENABLED=false`, so the core app works without the model.
+- **Evidence saved** to `docs/samples/ai_a_{normal,no_match,clarifying}.json`, generated from the
+  live pipeline (brief deliverable: AI-A ×3 — normal, no-match, clarifying).
+- Added `langgraph` dependency.

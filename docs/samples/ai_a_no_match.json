@@ -1,0 +1,27 @@
+{
+  "request": {
+    "query": "I need 20 headsets under 3,000"
+  },
+  "response": {
+    "intent": "BUYING",
+    "items": [],
+    "notMatched": [
+      {
+        "query": "ClearTalk H200 headset",
+        "sku": "HS-H200",
+        "name": "ClearTalk H200 headset",
+        "unitPrice": "3450.00",
+        "reason": "Contract price ₹3450.00 is above your ₹3000 per-unit limit."
+      }
+    ],
+    "orderSubtotal": "0.00",
+    "gst": "0.00",
+    "orderTotal": "0.00",
+    "budget": null,
+    "withinBudget": true,
+    "amountUnderOver": null,
+    "clarification": null,
+    "message": "Nothing could be ordered as requested. Contract price ₹3450.00 is above your ₹3000 per-unit limit.",
+    "fallback": false
+  }
+}

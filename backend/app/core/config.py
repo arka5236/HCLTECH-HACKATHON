@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     llm_provider: str = "mock"
     llm_api_key: str = ""
     llm_model: str = "mock-model"
+    llm_base_url: str = ""  # OpenAI-compatible base URL for a real provider (unused when mock)
+    llm_timeout_seconds: float = 20.0
     embedding_model: str = "mock-embedding"
     ai_enabled: bool = True
 

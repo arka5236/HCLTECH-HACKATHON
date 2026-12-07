@@ -9,6 +9,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.ai.router import router as ai_router
 from app.approval.router import router as approval_router
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
@@ -48,6 +49,7 @@ app.include_router(po_router)
 app.include_router(receipt_router)
 app.include_router(invoice_router)
 app.include_router(audit_router)
+app.include_router(ai_router)
 
 
 @app.get("/api/v1/health", tags=["health"])

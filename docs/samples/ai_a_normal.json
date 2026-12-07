@@ -1,0 +1,52 @@
+{
+  "request": {
+    "query": "Set up a 20-seat Pune centre with a budget of 16 lakh"
+  },
+  "response": {
+    "intent": "BUYING",
+    "items": [
+      {
+        "sku": "VL-14",
+        "name": "Vertex Business Laptop 14",
+        "quantity": 20,
+        "unitPrice": "52700.00",
+        "lineTotal": "1054000.00",
+        "reason": "On-contract Vertex Business Laptop 14 at your contracted tier price."
+      },
+      {
+        "sku": "CV-24",
+        "name": "ClearView 24 Monitor",
+        "quantity": 20,
+        "unitPrice": "8900.00",
+        "lineTotal": "178000.00",
+        "reason": "On-contract ClearView 24 Monitor at your contracted tier price."
+      },
+      {
+        "sku": "DK-C1",
+        "name": "DockPro USB-C Dock",
+        "quantity": 20,
+        "unitPrice": "7500.00",
+        "lineTotal": "150000.00",
+        "reason": "On-contract DockPro USB-C Dock at your contracted tier price."
+      },
+      {
+        "sku": "EL-T2",
+        "name": "ErgoLite Task Chair",
+        "quantity": 20,
+        "unitPrice": "6200.00",
+        "lineTotal": "124000.00",
+        "reason": "On-contract ErgoLite Task Chair at your contracted tier price."
+      }
+    ],
+    "notMatched": [],
+    "orderSubtotal": "1506000.00",
+    "gst": "271080.00",
+    "orderTotal": "1777080.00",
+    "budget": "1600000.00",
+    "withinBudget": true,
+    "amountUnderOver": "94000.00",
+    "clarification": null,
+    "message": "4 item(s) ready to order; subtotal ₹1506000.00. Within budget by ₹94000.00.",
+    "fallback": false
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "request": {
+    "query": "Please order paper for the Pune office"
+  },
+  "response": {
+    "intent": "BUYING",
+    "items": [],
+    "notMatched": [],
+    "orderSubtotal": "0.00",
+    "gst": "0.00",
+    "orderTotal": "0.00",
+    "budget": null,
+    "withinBudget": true,
+    "amountUnderOver": null,
+    "clarification": "How many units of paper do you need?",
+    "message": "How many units of paper do you need?",
+    "fallback": false
+  }
+}
