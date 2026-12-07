@@ -82,3 +82,33 @@ forced an adaptation. Newest at the bottom.
 - **B008 ignored in ruff** (FastAPI's `Depends()`/`Query()`-in-default idiom is intentional).
 - **Dev JWT secret lengthened** to 32+ bytes in config default and `.env.example` (silences PyJWT's
   short-key warning and models the real requirement; `.env.example` notes `openssl rand -hex 32`).
+
+## 2026-12-07 — Phase 4 (business APIs: audit, locking, idempotency)
+
+- **One audit entry point** (`audit/record.py`) called inside the same transaction as each change;
+  PII masked at write (`audit/masking.py`), hash-chained (`row_hash = sha256(prev_hash + canonical)`).
+  Events: COMPANY_REGISTERED, REQUISITION_SUBMITTED, PO_ISSUED, APPROVAL_DECIDED, GRN_RECORDED,
+  INVOICE_HELD, INVOICE_RELEASED. (LOGIN_FAILED/ROLE_CHANGED/AI_CALL land in Phases 3-login/admin/7.)
+- **Budget committed only at PO issue**, under `SELECT ... FOR UPDATE` on the cost centre, with a
+  re-check against live `spent`. Submit does a locked pre-check so an over-budget requisition (§7)
+  is blocked up front, but `spent` is not incremented until the PO is issued (auto-approve or final
+  approval). Trade-off: multiple *pending* routed requisitions can over-commit on paper; the PO-time
+  re-check is the real gate. Documented; good enough for the demo.
+- **Idempotency.** One PO per requisition (unique constraint + `issue_po` early-return). Goods
+  receipt is idempotent per `(po_id, Idempotency-Key)` header — replay returns the original GRN,
+  never double-counts. Null key ⇒ ordinary (non-idempotent) receipt (Postgres treats NULLs distinct).
+- **Pricing/off-contract.** Lines priced from the caller's contract tier in code; an SKU on the
+  master catalogue but not on the org's active contract → list price + `has_off_contract` (adds
+  Procurement manager). An SKU not on the catalogue at all → rejected (`invalid_sku`).
+- **PO supplier/terms** taken from the org's active contract (brief gives no explicit PO supplier);
+  payment-terms string ("Net 30"/"Net 45") parsed to days for the invoice due date.
+- **Registration.** GSTIN validated by format regex; PAN must equal `gstin[2:12]` (= brief's "chars
+  3-12"); duplicate GSTIN → 409. New org `PENDING_VERIFICATION`, first user `ADMIN`, `org_code`
+  derived from the legal name + id. No token issued (brief: "pending verification, then signs in").
+- **Money on the wire as exact decimal strings** (`core/schemas.Money` with a `PlainSerializer`), so
+  no float ever touches an API response and the frontend formats Indian grouping from a trusted value.
+- **Audit viewer** (`/api/v1/audit` + `/export` CSV) is Admin/Finance only, org-scoped, filterable by
+  entity/action/entityId; the stored JSON is already masked so no extra redaction on read.
+- **DB-backed tests** run against the seeded database inside a `create_savepoint` session that is
+  rolled back per test (`tests/conftest.py`), so they are isolated and repeatable; if Postgres is
+  unreachable they skip (via `requires_db`) rather than fail, keeping the offline suite green.

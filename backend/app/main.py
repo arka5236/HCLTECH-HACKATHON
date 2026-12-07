@@ -9,10 +9,18 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.approval.router import router as approval_router
+from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
+from app.catalogue.router import router as catalogue_router
 from app.core.config import settings
 from app.core.errors import install_error_handlers
 from app.core.middleware import REQUEST_ID_HEADER, RequestIDMiddleware
+from app.invoice.router import router as invoice_router
+from app.organization.router import router as registration_router
+from app.purchase_order.router import router as po_router
+from app.receipt.router import router as receipt_router
+from app.requisition.router import router as requisition_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -32,6 +40,14 @@ app.add_middleware(
 install_error_handlers(app)
 
 app.include_router(auth_router)
+app.include_router(registration_router)
+app.include_router(catalogue_router)
+app.include_router(requisition_router)
+app.include_router(approval_router)
+app.include_router(po_router)
+app.include_router(receipt_router)
+app.include_router(invoice_router)
+app.include_router(audit_router)
 
 
 @app.get("/api/v1/health", tags=["health"])
