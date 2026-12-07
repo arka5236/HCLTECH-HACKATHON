@@ -62,3 +62,8 @@ All passwords are `Demo@1234`.
 - Redis-backed rate limiting and background workflows are planned, not built.
 - The real HTTP LLM provider is supported but the offline demo uses `MockLlm`.
 - Agent stretch work is not implemented unless explicitly completed in a later phase.
+
+## Presentation handoff
+
+See [docs/PRESENTATION.md](docs/PRESENTATION.md) for the concise project summary, demo script,
+verified status, and presenter notes.
