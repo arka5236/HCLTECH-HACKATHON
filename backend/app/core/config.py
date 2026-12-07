@@ -1,0 +1,50 @@
+"""Application settings.
+
+Values come from environment variables (or a local ``.env`` file). Defaults are safe for offline
+development: ``LLM_PROVIDER=mock`` means no API key is needed and the app runs without a model.
+"""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # Application
+    app_name: str = "ProcureHub API"
+    app_version: str = "0.1.0"
+    environment: str = "development"
+
+    # AI provider
+    llm_provider: str = "mock"
+    llm_api_key: str = ""
+    llm_model: str = "mock-model"
+    embedding_model: str = "mock-embedding"
+    ai_enabled: bool = True
+
+    # Database
+    database_url: str = "postgresql+psycopg://procurehub:procurehub@localhost:5432/procurehub"
+
+    # Auth
+    jwt_secret: str = "dev-only-change-me"
+    jwt_algorithm: str = "HS256"
+    jwt_expiry_minutes: int = 60
+
+    # CORS — restricted to the local frontend by default.
+    cors_origins: list[str] = ["http://localhost:5173"]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached Settings instance (read once per process)."""
+    return Settings()
+
+
+settings = get_settings()
