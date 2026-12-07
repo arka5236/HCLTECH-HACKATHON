@@ -59,6 +59,8 @@ class MockLlm(LlmClient):
             return self._extract(user)
         if "[[REASON]]" in system:
             return self._reason(user)
+        if "[[ANSWER]]" in system:
+            return self._answer(user)
         return ""
 
     def _route(self, query: str) -> str:
@@ -115,6 +117,66 @@ class MockLlm(LlmClient):
             for row in rows if "sku" in row
         }
         return json.dumps({"reasons": reasons})
+
+    # --- grounded policy answering (AI-B) ---
+
+    _STOP = {"what", "which", "does", "can", "the", "for", "our", "are", "how", "who", "your",
+             "with", "that", "this", "pay", "and", "order", "please", "need", "about", "from"}
+
+    @staticmethod
+    def _sentences(text: str) -> list[str]:
+        # Collapse hard-wrapped newlines so multi-word phrases aren't split mid-sentence.
+        flat = re.sub(r"\s+", " ", text).strip()
+        parts = re.split(r"(?<=[.])\s+", flat)
+        return [p.strip() for p in parts if p.strip()]
+
+    def _answer(self, user: str) -> str:
+        """Answer ONLY from the provided context; say not-found if it isn't there."""
+        try:
+            payload = json.loads(user)
+        except json.JSONDecodeError:
+            return json.dumps({"found": False, "answer": "", "used": []})
+        question = payload.get("question", "").lower()
+        context = payload.get("context", [])
+
+        is_approval = "approv" in question
+        is_payment = "payment" in question or "terms" in question
+
+        # Approval route: the sentence naming Department head AND Finance controller (not CFO).
+        if is_approval:
+            for item in context:
+                for sent in self._sentences(item["text"]):
+                    low = sent.lower()
+                    both = "department head" in low and "finance controller" in low
+                    if both and "cfo" not in low:
+                        return json.dumps({"found": True, "answer": sent, "used": [item["idx"]]})
+
+        # Payment terms: the sentence containing "Net <n>".
+        if is_payment:
+            for item in context:
+                for sent in self._sentences(item["text"]):
+                    if re.search(r"net\s*\d+", sent.lower()):
+                        return json.dumps({"found": True, "answer": sent, "used": [item["idx"]]})
+
+        # Generic: IDF-weighted keyword overlap, so a distinctive term (e.g. "tolerance") beats a
+        # generic one (e.g. "match"), and bare section headings are skipped as answers.
+        salient = [t[:5] for t in re.findall(r"[a-z]{4,}", question) if t not in self._STOP]
+        candidates: list[tuple[str, int]] = []  # (sentence, source idx)
+        for item in context:
+            for sent in self._sentences(item["text"]):
+                if len(sent.split()) >= 4:  # skip heading-length fragments
+                    candidates.append((sent, item["idx"]))
+
+        df = {t: sum(1 for s, _ in candidates if t in s.lower()) for t in set(salient)}
+        best_sent, best_idx, best_score = "", None, 0.0
+        for sent, idx in candidates:
+            low = sent.lower()
+            score = sum(1.0 / df[t] for t in set(salient) if df[t] and t in low)
+            if score > best_score or (score == best_score and len(sent) > len(best_sent)):
+                best_sent, best_idx, best_score = sent, idx, score
+        if best_score > 0:
+            return json.dumps({"found": True, "answer": best_sent, "used": [best_idx]})
+        return json.dumps({"found": False, "answer": "", "used": []})
 
 
 # --------------------------------------------------------------------------- real

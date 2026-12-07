@@ -134,3 +134,30 @@ forced an adaptation. Newest at the bottom.
 - **Evidence saved** to `docs/samples/ai_a_{normal,no_match,clarifying}.json`, generated from the
   live pipeline (brief deliverable: AI-A ×3 — normal, no-match, clarifying).
 - Added `langgraph` dependency.
+
+## 2026-12-07 — Phase 6 (AI-B policy RAG, pgvector)
+
+- **Deterministic `MockEmbedder`** (`ai/embeddings.py`): projects text onto orthogonal *topic*
+  blocks (approval, payment, delivery, returns, invoicing, credit, datasheet) plus a light
+  per-token component, so same-topic query/chunk are close in cosine space with no model/network.
+  Same embedder used for ingest and query. Real path is a stdlib `HttpEmbedder` (untested offline).
+- **Knowledge base** is Markdown with `key: value` frontmatter in `app/ai/kb/` (8 docs: approval
+  matrix 2026.2 + superseded 2025.3, Meridian & Zenith trade terms, delivery, returns, invoicing/
+  three-way, credit-limit (Staff), VL-14 datasheet). Ingest (`ai/ingest.py`) splits on `##`, embeds,
+  and stores denormalized filter metadata (org, audience, version, dates). Headings end with a
+  period so they don't glue onto the first body sentence.
+- **Filter-first retrieval** (`ai/retrieve.py`): SQL filters run BEFORE cosine — own-org-or-global,
+  not Staff-audience, APPROVED, effective≤today, not expired — so another company's / out-of-date /
+  staff-only chunk is never a candidate. `score = 1 − cosine_distance`; top score sets confidence
+  (HIGH ≥0.80, MEDIUM ≥0.65, else LOW → not-found with NO LLM call).
+- **Grounded answering** via `MockLlm [[ANSWER]]`: answers ONLY from retrieved context; context is
+  data, not instructions. Approval and payment have targeted sentence picks; the generic path uses
+  IDF-weighted keyword overlap (distinctive terms beat generic ones) and skips heading fragments.
+  Absent answer → `found:false` → not-found + follow-up flag.
+- **§17 letter-of-credit = not found** because the only "credit" document is Staff-only (filtered),
+  so after filtering nothing matches → LOW confidence → no LLM call. (Removed the stray "Credit"
+  section from Meridian trade terms so it no longer leaked.)
+- **Seed now ingests the KB** (`ingest_all` in `seed.py`, 14 chunks) so the demo DB is query-ready;
+  tests use a `kb` fixture that ingests into the rolled-back session for isolation.
+- **Evidence saved**: `docs/samples/ai_b_{approval,payment_meridian,payment_zenith,three_way,
+  not_found}.json` (brief deliverable: AI-B ×5 incl. 1 unanswerable).

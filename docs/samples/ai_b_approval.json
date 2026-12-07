@@ -1,0 +1,17 @@
+{
+  "request": {
+    "question": "Who approves a 15 lakh order approval?"
+  },
+  "response": {
+    "answer": "Orders from 5,00,001 to 25,00,000 (that is, 5 lakh to 25 lakh) need the Department head and then the Finance controller.",
+    "confidence": "HIGH",
+    "sources": [
+      {
+        "document": "Meridian Procurement Policy and Approval Matrix",
+        "section": "Approval authority by order value",
+        "version": "2026.2"
+      }
+    ],
+    "followUpRequired": false
+  }
+}

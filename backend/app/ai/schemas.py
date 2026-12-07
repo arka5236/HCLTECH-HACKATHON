@@ -42,3 +42,22 @@ class AssistantResponse(CamelModel):
     clarification: str | None = None
     message: str
     fallback: bool = False
+
+
+# --- AI-B policy RAG ---
+
+class PolicyRequest(CamelModel):
+    question: str
+
+
+class PolicySource(CamelModel):
+    document: str
+    section: str | None = None
+    version: str
+
+
+class PolicyResponse(CamelModel):
+    answer: str
+    confidence: str  # HIGH / MEDIUM / LOW
+    sources: list[PolicySource] = []
+    follow_up_required: bool = False

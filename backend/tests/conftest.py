@@ -54,3 +54,14 @@ def api(db):
     app.dependency_overrides[get_db] = _override
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def kb(db):
+    """Ingest the knowledge base into the rolled-back test session (deterministic, isolated)."""
+    from app.ai.embeddings import MockEmbedder
+    from app.ai.ingest import ingest_all
+
+    ingest_all(db, MockEmbedder())
+    db.flush()
+    return db

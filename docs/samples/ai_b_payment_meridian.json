@@ -1,0 +1,17 @@
+{
+  "request": {
+    "question": "What are our payment terms?"
+  },
+  "response": {
+    "answer": "Meridian Industries trades on Net 30 payment terms: each approved supplier invoice is due 30 days from its issue date.",
+    "confidence": "HIGH",
+    "sources": [
+      {
+        "document": "ProcureHub Trade Terms for Meridian Industries",
+        "section": "Payment terms",
+        "version": "2026.1"
+      }
+    ],
+    "followUpRequired": false
+  }
+}

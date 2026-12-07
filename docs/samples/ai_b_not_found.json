@@ -1,0 +1,11 @@
+{
+  "request": {
+    "question": "Can we pay by letter of credit?"
+  },
+  "response": {
+    "answer": "I couldn't find this in the available policy documents. I've flagged it for follow-up — please contact your account manager.",
+    "confidence": "LOW",
+    "sources": [],
+    "followUpRequired": true
+  }
+}

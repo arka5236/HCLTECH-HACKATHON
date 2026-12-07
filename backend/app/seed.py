@@ -218,8 +218,13 @@ def seed() -> None:
 
         _seed_three_way_match(db, meridian, supplier, meera)
 
+        # Ingest the AI-B knowledge base (embeds with the configured embedder; mock offline).
+        from app.ai.ingest import ingest_all
+
+        chunks = ingest_all(db)
+
         db.commit()
-        print("Seed complete.")
+        print(f"Seed complete. Ingested {chunks} knowledge-base chunks.")
     except Exception:
         db.rollback()
         raise

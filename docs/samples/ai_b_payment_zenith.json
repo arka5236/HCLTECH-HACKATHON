@@ -1,0 +1,17 @@
+{
+  "request": {
+    "question": "What are our payment terms?"
+  },
+  "response": {
+    "answer": "Zenith Textiles trades on Net 45 payment terms: each approved supplier invoice is due 45 days from its issue date.",
+    "confidence": "HIGH",
+    "sources": [
+      {
+        "document": "Zenith Textiles Trade Terms",
+        "section": "Payment terms",
+        "version": "2025.4"
+      }
+    ],
+    "followUpRequired": false
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "request": {
+    "question": "What is the invoice three-way match tolerance?"
+  },
+  "response": {
+    "answer": "Before an invoice is paid it is matched against the purchase order and the goods receipt.",
+    "confidence": "HIGH",
+    "sources": [
+      {
+        "document": "Invoicing, Payment and Three-way Match Procedure",
+        "section": "Three-way match",
+        "version": "2026.2"
+      }
+    ],
+    "followUpRequired": false
+  }
+}
