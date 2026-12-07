@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     embedding_dim: int = 1536
 
     # Auth
-    jwt_secret: str = "dev-only-change-me"
+    jwt_secret: str = "dev-only-change-me-use-a-32B+-random-secret-in-prod"
     jwt_algorithm: str = "HS256"
     jwt_expiry_minutes: int = 60
 

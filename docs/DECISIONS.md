@@ -60,3 +60,25 @@ forced an adaptation. Newest at the bottom.
   returned is the max absolute line variance (3 dp), matching `invoice.variance_pct`.
 - **`contract_validity` takes an explicit `today`** (no hidden clock) and flags `expiring_soon` within
   30 days, so the rule stays pure and the Phase 8 expiry banner has a code-side source.
+
+## 2026-12-07 — Phase 3 (auth, company filter, cross-cutting)
+
+- **Stateless JWT (no server session, no per-request DB read).** Login verifies the password once,
+  then the token carries `sub`/`org`/`role`/`lvl`/`email`. `current_user`, `require_role` and the
+  company filter read those claims. Trade-off: a deactivated user keeps access until the token
+  expires (`jwt_expiry_minutes`, default 60). Matches the roadmap's "Stateless" requirement.
+- **PyJWT + email-validator added.** `pyjwt` for tokens; `email-validator` for Pydantic `EmailStr`.
+- **ONE central company filter.** `current_org_id` (from the token) + `scope_to_org(stmt, model,
+  org_id)` live in `app/auth/deps.py` and are the only tenant-scoping primitives; endpoints compose
+  them rather than re-deriving org from anywhere else.
+- **Standard error shape everywhere.** `AppError` + handlers for validation and uncaught errors all
+  emit `{code, message, field_errors, request_id}`; the 500 handler never leaks internals.
+- **Request-ID middleware is the outermost layer** so every response (errors included) carries
+  `X-Request-ID` (inbound header honoured, else generated); stored on `request.state` and a
+  contextvar for Phase 4 audit. Access log is method/path/status only — no query string or body.
+- **Pagination helper** (`page_params` + generic `Page[T]` + `paginate`) with `page_size` capped at
+  100; every list endpoint will use it. Adopted PEP 695 generics (`class Page[T]`), verified working
+  with Pydantic 2.14.
+- **B008 ignored in ruff** (FastAPI's `Depends()`/`Query()`-in-default idiom is intentional).
+- **Dev JWT secret lengthened** to 32+ bytes in config default and `.env.example` (silences PyJWT's
+  short-key warning and models the real requirement; `.env.example` notes `openssl rand -hex 32`).

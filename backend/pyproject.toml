@@ -13,6 +13,8 @@ dependencies = [
     "psycopg[binary]>=3.1",
     "pgvector>=0.3",
     "bcrypt>=4.1",
+    "pyjwt>=2.9",
+    "email-validator>=2.1",
 ]
 
 [dependency-groups]
@@ -33,6 +35,9 @@ extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+# B008: FastAPI's dependency-injection idiom relies on calling Depends()/Query() in argument
+# defaults; it is intentional throughout, so this check does not apply here.
+ignore = ["B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
