@@ -38,3 +38,25 @@ forced an adaptation. Newest at the bottom.
 - **Synthetic Zenith identity + supplier GSTIN** invented in valid formats (brief gives no Zenith GSTIN/PAN
   or supplier GSTIN). Added one ADMIN user per the brief's "Admin is first user" note (not in the demo
   accounts table, clearly synthetic).
+
+## 2026-12-07 — Phase 2 (business rules + tests)
+
+- **Rules are pure functions over primitives/dataclasses, not ORM.** `app/rules/` imports no models
+  and does no I/O; inputs are `Decimal` money and small frozen dataclasses (`Tier`, `OrderLine`,
+  `RuleBand`, `MatchLine`). Phase 4 adapts ORM rows into these. Keeps the enforcement layer trivially
+  testable offline and decoupled from storage.
+- **GST rate in config as a `Decimal`.** Added `gst_rate = Decimal("0.18")` to `Settings` (env
+  `GST_RATE`). GST is applied once to the order subtotal (not per line) to avoid compounding rounding;
+  budget checks use the ex-GST value per the brief.
+- **Single rounding path.** `rules/money.py` quantizes money to 2 dp and percentages to 3 dp
+  (`ROUND_HALF_UP`); all rule outputs go through it so results are reproducible to the paise.
+- **Off-contract SKUs reach pricing as an empty tier set** → `unit_price` raises `OffContractError`.
+  That is the code-side "reject any SKU not in the company contract list"; a fake SKU can't be priced.
+- **Approval bands use paise-precise edges** (0–50000, 50000.01–500000, 500000.01–2500000,
+  2500000.01–∞). Off-contract appends `PROCUREMENT_MANAGER` at any value, so an off-contract order is
+  never auto-approved even below ₹50k.
+- **Three-way match: price tol 1% (inclusive), qty tol 0%.** Exactly 1% passes; over-invoiced
+  (invoiced > received) holds; partial delivery with correct prices → `MATCHED_PARTIAL`. `variance_pct`
+  returned is the max absolute line variance (3 dp), matching `invoice.variance_pct`.
+- **`contract_validity` takes an explicit `today`** (no hidden clock) and flags `expiring_soon` within
+  30 days, so the rule stays pure and the Phase 8 expiry banner has a code-side source.

@@ -4,6 +4,7 @@ Values come from environment variables (or a local ``.env`` file). Defaults are 
 development: ``LLM_PROVIDER=mock`` means no API key is needed and the app runs without a model.
 """
 
+from decimal import Decimal
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -28,6 +29,10 @@ class Settings(BaseSettings):
     llm_model: str = "mock-model"
     embedding_model: str = "mock-embedding"
     ai_enabled: bool = True
+
+    # Tax — single authoritative GST rate (brief: 18%). Budget checks use value EXCLUDING GST.
+    # Stored as a Decimal so it never touches float; override via env GST_RATE if the brief changes.
+    gst_rate: Decimal = Decimal("0.18")
 
     # Database
     database_url: str = "postgresql+psycopg://procurehub:procurehub@localhost:5433/procurehub"
