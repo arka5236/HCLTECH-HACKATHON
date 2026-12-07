@@ -5,6 +5,7 @@ back to a plain catalogue search so the core journey keeps working (brief failur
 """
 
 import json
+import time
 from datetime import date
 from decimal import Decimal
 from typing import Annotated
@@ -14,7 +15,9 @@ from sqlalchemy.orm import Session
 
 from app.ai.embeddings import get_embedder
 from app.ai.graph import _org_tiers, run_assistant
+from app.ai.interactions import record_ai_call
 from app.ai.llm import LlmError, get_llm
+from app.ai.rate_limit import check_rate_limit
 from app.ai.retrieve import retrieve
 from app.ai.schemas import (
     AssistantItem,
@@ -110,13 +113,23 @@ def _fallback(db: Session, org_id: int, query: str, why: str) -> AssistantRespon
 @router.post("/assistant", response_model=AssistantResponse)
 def assistant(body: AssistantRequest, user: CurrentUser, db: DbSession) -> AssistantResponse:
     """Natural-language buying assistant. Numbers are computed by code, not the model."""
+    check_rate_limit(user.user_id)
+    t0 = time.perf_counter()
     if not settings.ai_enabled:
-        return _fallback(db, user.organization_id, body.query, "AI is turned off")
-    try:
-        state = run_assistant(db, get_llm(), user.organization_id, body.query)
-    except LlmError:
-        return _fallback(db, user.organization_id, body.query, "the model is unavailable")
-    return _build_response(state)
+        resp = _fallback(db, user.organization_id, body.query, "AI is turned off")
+    else:
+        try:
+            state = run_assistant(db, get_llm(), user.organization_id, body.query)
+            resp = _build_response(state)
+        except LlmError:
+            resp = _fallback(db, user.organization_id, body.query, "the model is unavailable")
+    record_ai_call(
+        db, user_id=user.user_id, organization_id=user.organization_id, module="AI_A",
+        question=body.query, response=resp.model_dump(mode="json", by_alias=True),
+        sources=None, confidence=None, latency_ms=int((time.perf_counter() - t0) * 1000),
+    )
+    db.commit()
+    return resp
 
 
 def _not_found(confidence: str = "LOW") -> PolicyResponse:
@@ -124,13 +137,11 @@ def _not_found(confidence: str = "LOW") -> PolicyResponse:
                           follow_up_required=True)
 
 
-@router.post("/policy", response_model=PolicyResponse)
-def policy(body: PolicyRequest, user: CurrentUser, db: DbSession) -> PolicyResponse:
-    """Grounded policy Q&A over the knowledge base, scoped to the caller's organization."""
+def _policy_answer(db: Session, org_id: int, question: str) -> PolicyResponse:
     if not settings.ai_enabled:
         return _not_found()
 
-    result = retrieve(db, get_embedder(), user.organization_id, body.question, date.today())
+    result = retrieve(db, get_embedder(), org_id, question, date.today())
     if not result.confident:
         # Below the confidence floor: no LLM call at all (failure behaviour).
         return _not_found()
@@ -141,7 +152,7 @@ def policy(body: PolicyRequest, user: CurrentUser, db: DbSession) -> PolicyRespo
         for i, h in enumerate(result.hits)
     ]
     try:
-        raw = get_llm().complete(ANSWER_SYS, json.dumps({"question": body.question,
+        raw = get_llm().complete(ANSWER_SYS, json.dumps({"question": question,
                                                          "context": context}), want_json=True)
         data = json.loads(raw)
     except (LlmError, json.JSONDecodeError):
@@ -158,3 +169,19 @@ def policy(body: PolicyRequest, user: CurrentUser, db: DbSession) -> PolicyRespo
     ]
     return PolicyResponse(answer=data["answer"], confidence=result.confidence,
                           sources=sources, follow_up_required=False)
+
+
+@router.post("/policy", response_model=PolicyResponse)
+def policy(body: PolicyRequest, user: CurrentUser, db: DbSession) -> PolicyResponse:
+    """Grounded policy Q&A over the knowledge base, scoped to the caller's organization."""
+    check_rate_limit(user.user_id)
+    t0 = time.perf_counter()
+    resp = _policy_answer(db, user.organization_id, body.question)
+    record_ai_call(
+        db, user_id=user.user_id, organization_id=user.organization_id, module="AI_B",
+        question=body.question, response=resp.model_dump(mode="json", by_alias=True),
+        sources=[s.model_dump(by_alias=True) for s in resp.sources],
+        confidence=resp.confidence, latency_ms=int((time.perf_counter() - t0) * 1000),
+    )
+    db.commit()
+    return resp

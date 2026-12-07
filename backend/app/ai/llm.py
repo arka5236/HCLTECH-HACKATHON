@@ -185,6 +185,7 @@ class HttpLlm(LlmClient):
     """Minimal OpenAI-compatible client (stdlib only). Not used in the offline demo/tests."""
 
     def complete(self, system: str, user: str, *, want_json: bool = False) -> str:
+        import time
         import urllib.request  # local import: never needed in the mock path
 
         base = settings.llm_base_url.rstrip("/")
@@ -201,12 +202,18 @@ class HttpLlm(LlmClient):
             headers={"Content-Type": "application/json",
                      "Authorization": f"Bearer {settings.llm_api_key}"},
         )
-        try:
-            with urllib.request.urlopen(req, timeout=settings.llm_timeout_seconds) as resp:
-                data = json.loads(resp.read())
-            return data["choices"][0]["message"]["content"]
-        except Exception as exc:  # network, timeout, bad shape
-            raise LlmError(str(exc)) from exc
+        # Timeout plus one retry with a short backoff, then give up (failure behaviour).
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            try:
+                with urllib.request.urlopen(req, timeout=settings.llm_timeout_seconds) as resp:
+                    data = json.loads(resp.read())
+                return data["choices"][0]["message"]["content"]
+            except Exception as exc:  # network, timeout, bad shape
+                last_exc = exc
+                if attempt == 0:
+                    time.sleep(0.5)
+        raise LlmError(str(last_exc)) from last_exc
 
 
 @lru_cache

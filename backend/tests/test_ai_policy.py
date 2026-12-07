@@ -10,32 +10,24 @@ from sqlalchemy import select
 
 from app.ai.embeddings import MockEmbedder
 from app.ai.retrieve import retrieve
-from app.core.enums import Role
-from app.core.security import create_access_token
 from app.organization.models import Organization
-from tests.conftest import requires_db
+from tests.conftest import login, requires_db
 
 pytestmark = requires_db
 
 
-def _headers(org: int, role: str = Role.BUYER.value) -> dict:
-    token = create_access_token(user_id=1, organization_id=org, role=role, email="u@x.example")
-    return {"Authorization": f"Bearer {token}"}
-
-
-def _org_id(api, email: str) -> int:
-    r = api.post("/api/v1/auth/login", json={"email": email, "password": "Demo@1234"})
-    return r.json()["user"]["organizationId"]
+ROHAN = "rohan.mehta@meridian-ind.example"
+ANAND = "anand.kulkarni@zenith-tex.example"
 
 
 # ---- §16: who approves ₹15 lakh → Dept head then Finance controller, HIGH, v2026.2 ----
 
 
 def test_who_approves_15_lakh(api, kb):
-    org = _org_id(api, "rohan.mehta@meridian-ind.example")
+    headers, _, _ = login(api, ROHAN)
     r = api.post("/api/v1/ai/policy",
                  json={"question": "Who approves a 15 lakh order approval?"},
-                 headers=_headers(org))
+                 headers=headers)
     assert r.status_code == 200, r.text
     body = r.json()
     assert "Department head" in body["answer"]
@@ -51,9 +43,9 @@ def test_who_approves_15_lakh(api, kb):
 
 
 def test_letter_of_credit_not_found(api, kb):
-    org = _org_id(api, "rohan.mehta@meridian-ind.example")
+    headers, _, _ = login(api, ROHAN)
     r = api.post("/api/v1/ai/policy",
-                 json={"question": "Can we pay by letter of credit?"}, headers=_headers(org))
+                 json={"question": "Can we pay by letter of credit?"}, headers=headers)
     body = r.json()
     assert body["followUpRequired"] is True
     assert body["sources"] == []
@@ -64,18 +56,18 @@ def test_letter_of_credit_not_found(api, kb):
 
 
 def test_payment_terms_meridian_net_30(api, kb):
-    org = _org_id(api, "rohan.mehta@meridian-ind.example")
+    headers, _, _ = login(api, ROHAN)
     r = api.post("/api/v1/ai/policy",
-                 json={"question": "What are our payment terms?"}, headers=_headers(org))
+                 json={"question": "What are our payment terms?"}, headers=headers)
     body = r.json()
     assert "Net 30" in body["answer"]
     assert body["followUpRequired"] is False
 
 
 def test_payment_terms_zenith_net_45_isolated(api, kb):
-    org = _org_id(api, "anand.kulkarni@zenith-tex.example")
+    headers, _, _ = login(api, ANAND)
     r = api.post("/api/v1/ai/policy",
-                 json={"question": "What are our payment terms?"}, headers=_headers(org))
+                 json={"question": "What are our payment terms?"}, headers=headers)
     body = r.json()
     assert "Net 45" in body["answer"]
     assert "Net 30" not in body["answer"]  # Meridian's terms never leak to Zenith
@@ -94,7 +86,7 @@ def test_retrieval_isolation(db, kb):
 def test_disabled_ai_policy_returns_not_found(api, kb, monkeypatch):
     from app.core.config import settings
     monkeypatch.setattr(settings, "ai_enabled", False)
-    org = _org_id(api, "rohan.mehta@meridian-ind.example")
+    headers, _, _ = login(api, ROHAN)
     r = api.post("/api/v1/ai/policy",
-                 json={"question": "What are our payment terms?"}, headers=_headers(org))
+                 json={"question": "What are our payment terms?"}, headers=headers)
     assert r.json()["followUpRequired"] is True

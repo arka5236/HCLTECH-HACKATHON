@@ -28,6 +28,18 @@ DB_AVAILABLE = _db_available()
 requires_db = pytest.mark.skipif(not DB_AVAILABLE, reason="database not reachable")
 
 
+def login(client, email: str, password: str = "Demo@1234") -> tuple[dict, int, int]:
+    """Log a seeded user in; return (auth headers, organization_id, user_id).
+
+    AI endpoints write an ``ai_interaction`` row whose ``user_id`` is a real FK, so AI tests must
+    use a genuine user id rather than a fabricated token.
+    """
+    r = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    body = r.json()
+    headers = {"Authorization": f"Bearer {body['accessToken']}"}
+    return headers, body["user"]["organizationId"], body["user"]["id"]
+
+
 @pytest.fixture
 def db():
     """A session joined to an outer transaction that is rolled back after the test."""
@@ -54,6 +66,15 @@ def api(db):
     app.dependency_overrides[get_db] = _override
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_ai_rate_limit():
+    """AI rate-limit counters are process-global; clear them before each test."""
+    from app.ai.rate_limit import reset
+
+    reset()
+    yield
 
 
 @pytest.fixture

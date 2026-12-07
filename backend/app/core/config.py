@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 20.0
     embedding_model: str = "mock-embedding"
     ai_enabled: bool = True
+    ai_rate_limit_per_minute: int = 30  # per-user cap on AI endpoints
 
     # Tax — single authoritative GST rate (brief: 18%). Budget checks use value EXCLUDING GST.
     # Stored as a Decimal so it never touches float; override via env GST_RATE if the brief changes.

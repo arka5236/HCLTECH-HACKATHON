@@ -6,32 +6,22 @@ come from the rules engine, not the model.
 
 from app.ai.graph import run_assistant
 from app.ai.llm import MockLlm
-from app.core.enums import Role
-from app.core.security import create_access_token
-from tests.conftest import requires_db
+from tests.conftest import login, requires_db
 
 pytestmark = requires_db
 
-
-def _buyer(org: int) -> dict:
-    token = create_access_token(user_id=1, organization_id=org, role=Role.BUYER.value,
-                                email="b@x.example")
-    return {"Authorization": f"Bearer {token}"}
-
-
-def _org_id(api, email: str) -> int:
-    r = api.post("/api/v1/auth/login", json={"email": email, "password": "Demo@1234"})
-    return r.json()["user"]["organizationId"]
+ROHAN = "rohan.mehta@meridian-ind.example"
+ANAND = "anand.kulkarni@zenith-tex.example"
 
 
 # ---- §13: 20-seat Pune centre within a ₹16 lakh budget ----
 
 
 def test_20_seat_centre_within_budget(api, db):
-    org = _org_id(api, "rohan.mehta@meridian-ind.example")
+    headers, _, _ = login(api, ROHAN)
     r = api.post("/api/v1/ai/assistant",
                  json={"query": "Set up a 20-seat Pune centre with a budget of ₹16 lakh"},
-                 headers=_buyer(org))
+                 headers=headers)
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["intent"] == "BUYING"
@@ -49,9 +39,9 @@ def test_20_seat_centre_within_budget(api, db):
 
 
 def test_headsets_under_limit_no_match(api, db):
-    org = _org_id(api, "rohan.mehta@meridian-ind.example")
+    headers, _, _ = login(api, ROHAN)
     r = api.post("/api/v1/ai/assistant",
-                 json={"query": "I need 20 headsets under ₹3,000"}, headers=_buyer(org))
+                 json={"query": "I need 20 headsets under ₹3,000"}, headers=headers)
     body = r.json()
     assert body["items"] == []
     assert len(body["notMatched"]) == 1
@@ -65,9 +55,9 @@ def test_headsets_under_limit_no_match(api, db):
 
 
 def test_order_paper_asks_clarification(api, db):
-    org = _org_id(api, "rohan.mehta@meridian-ind.example")
+    headers, _, _ = login(api, ROHAN)
     r = api.post("/api/v1/ai/assistant",
-                 json={"query": "Please order paper for the Pune office"}, headers=_buyer(org))
+                 json={"query": "Please order paper for the Pune office"}, headers=headers)
     body = r.json()
     assert body["clarification"] is not None
     assert "how many" in body["clarification"].lower()
@@ -78,9 +68,9 @@ def test_order_paper_asks_clarification(api, db):
 
 
 def test_assistant_prices_are_company_scoped(api, db):
-    zen = _org_id(api, "anand.kulkarni@zenith-tex.example")
+    headers, _, _ = login(api, ANAND)
     r = api.post("/api/v1/ai/assistant",
-                 json={"query": "20 laptops"}, headers=_buyer(zen))
+                 json={"query": "20 laptops"}, headers=headers)
     body = r.json()
     laptop = next(i for i in body["items"] if i["sku"] == "VL-14")
     assert laptop["unitPrice"] == "53900.00"  # Zenith tier, not Meridian's 52,700
@@ -92,9 +82,9 @@ def test_assistant_prices_are_company_scoped(api, db):
 def test_disabled_ai_falls_back(api, db, monkeypatch):
     from app.core.config import settings
     monkeypatch.setattr(settings, "ai_enabled", False)
-    org = _org_id(api, "rohan.mehta@meridian-ind.example")
+    headers, _, _ = login(api, ROHAN)
     r = api.post("/api/v1/ai/assistant",
-                 json={"query": "laptop"}, headers=_buyer(org))
+                 json={"query": "laptop"}, headers=headers)
     assert r.status_code == 200
     body = r.json()
     assert body["fallback"] is True

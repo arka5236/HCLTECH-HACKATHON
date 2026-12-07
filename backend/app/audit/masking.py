@@ -6,6 +6,7 @@ support (first/last chars) while hiding the middle. ``mask_pii`` walks dicts/lis
 masks by key name; ``password_hash`` and similar secrets are dropped entirely.
 """
 
+import re
 from typing import Any
 
 _SECRET_KEYS = {"password", "password_hash", "token", "access_token", "secret"}
@@ -80,3 +81,19 @@ def mask_pii(obj: Any) -> Any:
     if isinstance(obj, list):
         return [mask_pii(item) for item in obj]
     return obj
+
+
+# Free-text masking (e.g. an AI question), by pattern rather than key name.
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_GSTIN_RE = re.compile(r"\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]\b")
+_PAN_RE = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
+_MOBILE_RE = re.compile(r"\b[6-9][0-9]{9}\b")
+
+
+def mask_text(text: str) -> str:
+    """Mask GSTIN, PAN, email and Indian mobile numbers inside free text (GSTIN before PAN)."""
+    text = _GSTIN_RE.sub(lambda m: mask_gstin(m.group(0)), text)
+    text = _PAN_RE.sub(lambda m: mask_pan(m.group(0)), text)
+    text = _EMAIL_RE.sub(lambda m: mask_email(m.group(0)), text)
+    text = _MOBILE_RE.sub(lambda m: mask_mobile(m.group(0)), text)
+    return text
