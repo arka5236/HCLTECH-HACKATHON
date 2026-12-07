@@ -30,7 +30,10 @@ class Settings(BaseSettings):
     ai_enabled: bool = True
 
     # Database
-    database_url: str = "postgresql+psycopg://procurehub:procurehub@localhost:5432/procurehub"
+    database_url: str = "postgresql+psycopg://procurehub:procurehub@localhost:5433/procurehub"
+
+    # RAG / embeddings — dimensionality of the vector column (MockEmbedder matches this).
+    embedding_dim: int = 1536
 
     # Auth
     jwt_secret: str = "dev-only-change-me"

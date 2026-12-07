@@ -1,0 +1,6 @@
+services:
+  hcltechhackathon:
+    image: hcltechhackathon
+    build:
+      context: .
+      dockerfile: ./Dockerfile
